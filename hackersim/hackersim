@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+import json
+import os
+import random
+import sys
+import time
+
+SAVE_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "hackersim_save.json")
+
+class HackerProfile:
+    def __init__(self, handle):
+        self.handle = handle
+        self.crypto_balance = 0.00
+        self.level = 1
+        self.exp = 0
+        self.trace_level = 0  # 0 to 100%. Hits 100 = Game Over/Wiped
+
+        # Hardware Rig Upgrades
+        self.cpu_tier = 1     # Increases mining yield
+        self.wifi_tier = 1    # Reduces trace severity during hacks
+        self.burned = False
+
+    def check_status(self):
+        if self.trace_level >= 100:
+            print("\n" + "!" * 50)
+            print("🚨 CRITICAL FAILURE: NODE COMPROMISED 🚨")
+            print("The feds traced your IP and seized your hardware rig.")
+            print("Everything has been wiped.")
+            print("!" * 50)
+            self.burned = True
+
+    def mine_crypto(self):
+        print("\n⚡ Initializing background mining threads...")
+        time.sleep(0.5)
+        # Yield is scaled by CPU upgrade tier
+        yield_amount = round(random.uniform(0.01, 0.03) * self.cpu_tier, 4)
+        self.crypto_balance = round(self.crypto_balance + yield_amount, 4)
+
+        # Mining increases exposure slightly
+        trace_gain = max(1, random.randint(2, 6) - self.wifi_tier)
+        self.trace_level = min(100, self.trace_level + trace_gain)
+
+        print(f"💰 Mined +{yield_amount} BTC.")
+        print(f"⚠️ Network exposure increased by +{trace_gain}%.")
+        self.add_exp(15)
+        self.check_status()
+
+    def execute_hack(self):
+        print("\n🔍 Scanning target network perimeter...")
+        time.sleep(0.8)
+
+        # Difficulty scales loosely with level
+        success_chance = max(30, 85 - (self.level * 2))
+        roll = random.randint(1, 100)
+
+        if roll <= success_chance:
+            payout = round(random.uniform(0.1, 0.4) * self.level, 2)
+            self.crypto_balance = round(self.crypto_balance + payout, 2)
+            # Wi-Fi tier reduces trace footprint
+            trace_gain = max(2, random.randint(10, 25) - (self.wifi_tier * 3))
+            self.trace_level = min(100, self.trace_level + trace_gain)
+
+            print("🔓 BREACH SUCCESSFUL: Root access granted to remote nodes.")
+            print(f"💸 Siphoned +{payout} BTC from offshore server.")
+            print(f"⚠️ Trace trace footprint grew by +{trace_gain}%.")
+            self.add_exp(50)
+        else:
+            trace_gain = max(5, random.randint(20, 40) - (self.wifi_tier * 2))
+            self.trace_level = min(100, self.trace_level + trace_gain)
+            print("❌ BREACH FAILED: Intrusion Detection System tripped!")
+            print(f"🚨 Proximity trace spiked by +{trace_gain}%.")
+            self.add_exp(10)
+
+        self.check_status()
+
+    def clear_logs(self):
+        if self.trace_level == 0:
+            print("\n🧼 Network logs already clean.")
+            return
+
+        cost = round(self.trace_level * 0.005, 3)
+        if self.crypto_balance >= cost:
+            self.crypto_balance = round(self.crypto_balance - cost, 3)
+            self.trace_level = 0
+            print(f"\n🧼 Bribed VPN proxy providers. Paid {cost} BTC. Trace reset to 0%.")
+        else:
+            print(f"\n❌ Insufficient BTC funds. Need {cost} BTC to scrub logs.")
+
+    def upgrade_rig(self):
+        print("\n🛒 CONNECTING TO BLACK MARKET HARDWARE EXCHANGE...")
+        print(f"Current Balance: {self.crypto_balance} BTC")
+        print(f"1. Upgrade CPU Core Pack  (Current Tier: {self.cpu_tier}) -> Cost: {round(self.cpu_tier * 0.2, 2)} BTC")
+        print(f"2. Upgrade Alpha Wi-Fi Card (Current Tier: {self.wifi_tier}) -> Cost: {round(self.wifi_tier * 0.25, 2)} BTC")
+        print("3. Return to Terminal")
+
+        choice = input("Select upgrade target (1-3): ").strip()
+        if choice == "1":
+            cost = round(self.cpu_tier * 0.2, 2)
+            if self.crypto_balance >= cost:
+                self.crypto_balance = round(self.crypto_balance - cost, 3)
+                self.cpu_tier += 1
+                print(f"⚙️ CPU Core upgraded to Tier {self.cpu_tier}! Mining speed enhanced.")
+            else:
+                print("❌ Insufficient funds.")
+        elif choice == "2":
+            cost = round(self.wifi_tier * 0.25, 2)
+            if self.crypto_balance >= cost:
+                self.crypto_balance = round(self.crypto_balance - cost, 3)
+                self.wifi_tier += 1
+                print(f"⚙️ Wi-Fi card upgraded to Tier {self.wifi_tier}! Trace risk reduced.")
+            else:
+                print("❌ Insufficient funds.")
+
+    def add_exp(self, amount):
+        self.exp += amount
+        next_level_req = self.level * 100
+        if self.exp >= next_level_req:
+            self.exp -= next_level_req
+            self.level += 1
+            print(f"⚠️ LEVEL UP! You are now Elite Level {self.level} ⚠️")
+
+    # --- Serialization Mechanics ---
+    def to_dict(self):
+        return {
+            "handle": self.handle,
+            "crypto_balance": self.crypto_balance,
+            "level": self.level,
+            "exp": self.exp,
+            "trace_level": self.trace_level,
+            "cpu_tier": self.cpu_tier,
+            "wifi_tier": self.wifi_tier,
+            "burned": self.burned
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        prof = cls(data["handle"])
+        prof.crypto_balance = data["crypto_balance"]
+        prof.level = data["level"]
+        prof.exp = data["exp"]
+        prof.trace_level = data["trace_level"]
+        prof.cpu_tier = data["cpu_tier"]
+        prof.wifi_tier = data["wifi_tier"]
+        prof.burned = data["burned"]
+        return prof
+
+
+def save_game(profile):
+    with open(SAVE_FILE, "w") as f:
+        json.dump(profile.to_dict(), f)
+
+
+def load_game():
+    if os.path.exists(SAVE_FILE):
+        try:
+            with open(SAVE_FILE, "r") as f:
+                data = json.load(f)
+                if not data.get("burned", False):
+                    return HackerProfile.from_dict(data)
+                else:
+                    print("☠️ Previous rig was permanently confiscated. Provisioning new node...")
+                    os.remove(SAVE_FILE)
+        except Exception:
+            print("⚠️ Profile filesystem check failure. Creating fresh environment.")
+    return None
+
+
+def main():
+    print("==================================================")
+    print("☠️           TERMINAL HACKER SIM v1.2            ☠️")
+    print("==================================================")
+
+    profile = load_game()
+
+    if profile is None:
+        handle = input("Enter your underground net handle: ").strip()
+        if not handle:
+            handle = "GuestNode"
+        profile = HackerProfile(handle)
+        print(f"\n📡 Welcome to the network, {profile.handle}. Encryption keys generated.")
+        save_game(profile)
+    else:
+        print(f"\n📡 Link re-established. Welcome back, operator {profile.handle}.")
+
+    while not profile.burned:
+        print("\n" + "-" * 40)
+        print(f"🖥️  OPERATOR: {profile.handle} [Level {profile.level}] ({profile.exp}/{profile.level * 100} EXP)")
+        print(f"💰 WALLET:   {profile.crypto_balance} BTC")
+
+        # Color warning indicator for Trace Level
+        alert = "🟩 CLEAR" if profile.trace_level < 30 else ("🟨 CAUTION" if profile.trace_level < 70 else "🟥 CRITICAL TRACE DETECTED")
+        print(f"📡 DETECTABILITY: {profile.trace_level}% [{alert}]")
+        print("-" * 40)
+        print("Available Payload Deployments:")
+        print("1. Background Crypto Mining")
+        print("2. Breach Remote Server (High Risk / High Reward)")
+        print("3. Scrub Server Logs (Clears Trace / Costs BTC)")
+        print("4. Black Market Rig Upgrades")
+        print("5. Sever Node Connection (Save & Quit)")
+
+        choice = input("root@net_node:~# ").strip()
+
+        if choice == "1":
+            profile.mine_crypto()
+        elif choice == "2":
+            profile.execute_hack()
+        elif choice == "3":
+            profile.clear_logs()
+        elif choice == "4":
+            profile.upgrade_rig()
+        elif choice == "5":
+            save_game(profile)
+            print(f"\n💾 Session logs encrypted. Connection killed. Stay dark, {profile.handle}.")
+            sys.exit()
+        else:
+            print("\n❌ Command unrecognized. Type a valid operation index (1-5).")
+            continue
+
+        if not profile.burned:
+            save_game(profile)
+        else:
+            if os.path.exists(SAVE_FILE):
+                os.remove(SAVE_FILE)
+
+if __name__ == "__main__":
+    main()

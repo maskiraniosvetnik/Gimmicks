@@ -1,0 +1,26 @@
+{
+  "name": "The Brutally Honest Cookie",
+  "fortunes": [
+    "You will find what you are looking for in the last place you look. Obviously.",
+    "A great opportunity is coming. You will be busy scrolling.",
+    "Your code works. Nobody knows why, including you.",
+    "Someone is thinking about you. It is your landlord.",
+    "Today is a good day to finish that thing. It was also yesterday.",
+    "You will soon be asked to restart and try again.",
+    "The password is wrong. It was always wrong.",
+    "A stranger will compliment your terminal theme. Then ask you to fix their printer.",
+    "Your future is bright. Mostly because you forgot to close the fridge.",
+    "Fortune not found. Please insert another cookie.",
+    "You are one commit away from greatness, and one force-push away from disaster.",
+    "Luck favors the prepared. You are not prepared.",
+    "Trust the process. Unless the process is a cron job you wrote at 3 AM.",
+    "An unexpected email will change your day. It is a meeting invite.",
+    "You will live a long life, mostly waiting for things to compile."
+  ],
+  "quit_messages": [
+    "crumbs everywhere. classy.",
+    "the cookie remembers.",
+    "go outside. the sun misses you."
+  ],
+  "interrupt_message": "you fled mid-crunch. the fortune is still out there."
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+marsminer_save.json
+tamagotchi_save.json
+hackersim_save.json
+*_save.json

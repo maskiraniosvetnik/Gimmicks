@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+import json
+import os
+import random
+import sys
+
+SAVE_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "marsminer_save.json")
+MAP_SIZE = 9
+
+class MarsMiner:
+    def __init__(self):
+        self.credits = 150
+        self.payload = 0
+        self.payload_max = 4     # Upgradable Rover bed
+        self.power = 100
+        self.power_max = 100     # Upgradable RTG Battery pack
+        self.x = 4
+        self.y = 4
+        self.bricked = False     # Rover breakdown status
+        self.deposits = []
+        self.scan_for_deposits()
+
+    def scan_for_deposits(self):
+        """Locates deep-crust mineral targets across Mars topography."""
+        self.deposits = []
+        while len(self.deposits) < 5:
+            dx = random.randint(0, MAP_SIZE - 1)
+            dy = random.randint(0, MAP_SIZE - 1)
+            # Avoid placing deposits directly on the colony hub
+            if (dx, dy) != (0, 0) and [dx, dy] not in self.deposits:
+                self.deposits.append([dx, dy])
+
+    def drive(self, dx, dy):
+        if self.power <= 0:
+            print("\n🔋 Battery empty. Recharge at the Colony Hab [M].")
+            return
+
+        if 0 <= self.x + dx < MAP_SIZE and 0 <= self.y + dy < MAP_SIZE:
+            self.x += dx
+            self.y += dy
+            self.power -= 5
+            print(f"\n🚜 Rover treads churning the dust. Power consumed.")
+        else:
+            print("\n🚨 Hazard Alert: Computer prevents driving into unmapped canyon wall!")
+            
+        if self.power <= 0 and (self.x, self.y) != (0, 0):
+            print("\n💀 CRITICAL FAILURE: Power grid completely depleted. The rover is frozen in the Martian cold.")
+            self.bricked = True
+
+    def drill(self):
+        if [self.x, self.y] in self.deposits:
+            if self.payload >= self.payload_max:
+                print("\n📦 Payload full! Return to Colony Hab [M] at [0,0] to offload minerals.")
+                return
+            
+            self.payload += 1
+            print(f"\n⛏️ Core drill deployed! Rare Martian element secured: ({self.payload}/{self.payload_max} tons).")
+            self.deposits.remove([self.x, self.y])
+            
+            # Spawn a fresh node somewhere else on Mars
+            while True:
+                nx, ny = random.randint(0, MAP_SIZE - 1), random.randint(0, MAP_SIZE - 1)
+                if (nx, ny) != (0, 0) and [nx, ny] not in self.deposits and (nx, ny) != (self.x, self.y):
+                    self.deposits.append([nx, ny])
+                    break
+        else:
+            print("\n❌ Seismic scan shows only barren bedrock here.")
+
+    def enter_hab(self):
+        """Docking inside the main pressurized atmospheric hub."""
+        while True:
+            print("\n🚀 --- MARS COLONY HAB CENTRAL LOGISTICS ---")
+            print(f"Credits: {self.credits}🧬 | Payload: {self.payload}/{self.payload_max}t | Power: {self.power}/{self.power_max}%")
+            print("1. Unload Mineral Payload (50 credits/ton)")
+            print(f"2. Recharge Battery Bank (Costs {self.power_max - self.power} credits)")
+            print(f"3. Expand Rover Payload Bed -> Upgrade to {self.payload_max + 2}t ({self.payload_max * 30} credits)")
+            print(f"4. Retrofit High-Cap RTG Cell -> Upgrade to {self.power_max + 30}% ({int(self.power_max * 2.5)} credits)")
+            print("5. Disengage airlock and return to Martian Surface")
+            
+            choice = input("Select protocol (1-5): ").strip()
+            if choice == "1":
+                if self.payload > 0:
+                    earnings = self.payload * 50
+                    self.credits += earnings
+                    print(f"\n💰 Payload processed. Transferred +{earnings} credits to your account.")
+                    self.payload = 0
+                else:
+                    print("\n❌ Nothing in the inventory bays.")
+            elif choice == "2":
+                cost = self.power_max - self.power
+                if cost == 0:
+                    print("\n⚡ Batteries are already fully charged.")
+                elif self.credits >= cost:
+                    self.credits -= cost
+                    self.power = self.power_max
+                    print("\n⚡ System fully charged via the colony solar matrix.")
+                else:
+                    print("\n❌ Insufficient colony credits to complete charge.")
+            elif choice == "3":
+                cost = int(self.payload_max * 30)
+                if self.credits >= cost:
+                    self.credits -= cost
+                    self.payload_max += 2
+                    print(f"\n🔧 Rover chassis extended. Payload capacity is now {self.payload_max} tons.")
+                else:
+                    print("\n❌ Insufficient funds for structural modification.")
+            elif choice == "4":
+                cost = int(self.power_max * 2.5)
+                if self.credits >= cost:
+                    self.credits -= cost
+                    self.power_max += 30
+                    self.power += 30
+                    print(f"\n🔧 Upgraded nuclear thermal generator cells. Max power is now {self.power_max}%.")
+                else:
+                    print("\n❌ Insufficient funds for nuclear core swap.")
+            elif choice == "5":
+                print("\n🚜 Pressurizing airlock... Leaving Hab gates.")
+                break
+            else:
+                print("\n❌ Input unrecognized by mainframe.")
+
+    # --- Persistence Data Mapping ---
+    def to_dict(self):
+        return {
+            "credits": self.credits, "payload": self.payload, "payload_max": self.payload_max,
+            "power": self.power, "power_max": self.power_max, "x": self.x, "y": self.y,
+            "bricked": self.bricked, "deposits": self.deposits
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        rover = cls()
+        rover.credits = data["credits"]
+        rover.payload = data["payload"]
+        rover.payload_max = data["payload_max"]
+        rover.power = data["power"]
+        rover.power_max = data["power_max"]
+        rover.x = data["x"]
+        rover.y = data["y"]
+        rover.bricked = data["bricked"]
+        rover.deposits = data["deposits"]
+        return rover
+
+
+def save_game(rover):
+    with open(SAVE_FILE, "w") as f:
+        json.dump(rover.to_dict(), f)
+
+
+def load_game():
+    if os.path.exists(SAVE_FILE):
+        try:
+            with open(SAVE_FILE, "r") as f:
+                data = json.load(f)
+                if not data.get("bricked", False):
+                    return MarsMiner.from_dict(data)
+                else:
+                    print("🪦 Your previous rover was found buried under a severe dust storm. Deploying a new basic unit...")
+                    os.remove(SAVE_FILE)
+        except Exception as e:
+            print(f"⚠️ Save file {SAVE_FILE} could not be read ({e}). Starting a new rover.")
+    return None
+
+
+def main():
+    rover = load_game()
+    if rover is None:
+        rover = MarsMiner()
+        print("🔴 MARSMINER SUITE INITIALIZED. Drive safely across the red sands.")
+    else:
+        print("💾 Save core localized. Welcome back to the cockpit of MarsMiner.")
+
+    while not rover.bricked:
+        if rover.x == 0 and rover.y == 0:
+            rover.enter_hab()
+            rover.x, rover.y = 0, 1  # Move right outside the gate
+            if rover.power <= 0:
+                # Leaving with an empty battery and no money for a charge would strand the rover forever.
+                print("\n🔋 The rover left the Hab with an empty battery and no credits to charge it.")
+                print("💀 Stranded at the gate. The colony writes it off.")
+                rover.bricked = True
+                if os.path.exists(SAVE_FILE):
+                    os.remove(SAVE_FILE)
+                break
+            save_game(rover)
+
+        # Draw Martian Grid map
+        print("\n" + "═" * 30)
+        print(f"🛰️  MARS SURFACE SCAN [M = Colony Hab, ✦ = Deposit, 🚜 = You]")
+        print("═" * 30)
+        for r in range(MAP_SIZE):
+            row_str = " "
+            for c in range(MAP_SIZE):
+                if rover.x == c and rover.y == r:
+                    row_str += "🚜"
+                elif r == 0 and c == 0:
+                    row_str += " M"
+                elif [c, r] in rover.deposits:
+                    row_str += "✦ "
+                else:
+                    row_str += "░ "
+            print(row_str)
+        print("═" * 30)
+        
+        print(f"Credits: {rover.credits}🧬 | Payload: {rover.payload}/{rover.payload_max}t | Power: {rover.power}/{rover.power_max}%")
+        print("Inputs: W/A/S/D to drive | M to drill target | Q to power down and save")
+        
+        action = input("Rover command line >> ").strip().lower()
+        
+        if action == "w": rover.drive(0, -1)
+        elif action == "s": rover.drive(0, 1)
+        elif action == "a": rover.drive(-1, 0)
+        elif action == "d": rover.drive(1, 0)
+        elif action == "drill" or action == "m": rover.drill()  # Accepts 'm' or typing 'drill'
+        elif action == "q":
+            save_game(rover)
+            print("\n💾 Fleet data sync complete. Powering down safely. Rest well, pilot!")
+            sys.exit()
+        else:
+            print("\n❌ Transmission distortion: Command unverified.")
+            continue
+
+        if not rover.bricked:
+            save_game(rover)
+        else:
+            if os.path.exists(SAVE_FILE):
+                os.remove(SAVE_FILE)
+
+if __name__ == "__main__":
+    main()

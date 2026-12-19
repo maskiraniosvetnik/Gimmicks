@@ -8,8 +8,6 @@ import time
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FORTUNE_DIR = os.path.join(BASE_DIR, "4tunes")
 
-print ("Load your cookie and crack the fortune awaiting!");
-
 def slow_print(text, delay=0.03):
     for c in text:
         print(c, end="", flush=True)
@@ -30,7 +28,7 @@ def load_json(path):
 
 def discover_files():
     if not os.path.exists(FORTUNE_DIR):
-        print("ERROR: /4tunes directory not found.")
+        print(f"ERROR: fortune folder not found: {FORTUNE_DIR}")
         sys.exit(1)
 
     files = [
@@ -39,7 +37,7 @@ def discover_files():
     ]
 
     if not files:
-        print("ERROR: no fortune files in /4tunes.")
+        print(f"ERROR: no .json fortune files in {FORTUNE_DIR}")
         sys.exit(1)
 
     return sorted(files)
@@ -69,7 +67,6 @@ def choose_file(files):
 def run_machine(data):
     fortunes = data.get("fortunes", [])
     quit_msgs = data.get("quit_messages", ["goodbye."])
-    interrupt_msg = data.get("interrupt_message", "you escaped.")
     name = data.get("name", "unknown set")
 
     if not fortunes:
@@ -102,17 +99,22 @@ def run_machine(data):
         print("\n  press ENTER for another. type Q to leave.\n")
 
 def main():
+    print("Load your cookie and crack the fortune awaiting!")
     files = discover_files()
     build_menu(files)
 
-    chosen = choose_file(files)
+    try:
+        chosen = choose_file(files)
+    except (KeyboardInterrupt, EOFError):
+        print("\n\n  no cookie for you then.\n")
+        sys.exit(0)
     path = os.path.join(FORTUNE_DIR, chosen)
 
     data = load_json(path)
 
     try:
         run_machine(data)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         msg = data.get("interrupt_message", "interrupted.")
         print(f"\n\n  {msg}\n")
         sys.exit(0)
