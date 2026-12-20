@@ -2,7 +2,6 @@ import sys
 import os
 import subprocess
 import random
-import time
 
 moods = [
     "aggressively microwaving a fork",
@@ -52,5 +51,12 @@ moods = [
     "patching reality without a maintenance window",
 ]
 
-print(f"Python is currently {random.choice(moods)}.")
-os.execv("/usr/bin/python3", ["/usr/bin/python3", *sys.argv[1:]])
+# stderr, so the goblin never ends up in piped output
+print(f"Python is currently {random.choice(moods)}.", file=sys.stderr, flush=True)
+
+# sys.executable is whatever Python started the goblin (works in venvs too)
+python = sys.executable
+if os.name == "nt":
+    # execv on Windows doesn't really replace the process, so run it and pass the exit code on
+    sys.exit(subprocess.call([python, *sys.argv[1:]]))
+os.execv(python, [python, *sys.argv[1:]])
