@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-# requires: pip install readchar
+# No third-party dependencies (Linux/macOS/Windows).
 import time
 import sys
 import random
-import threading
 import json
 import os
-import readchar
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import select
+    import termios
+    import tty
 
 random.seed()
 
@@ -47,7 +52,52 @@ def load_roaster(filename):
         print(f"ERROR: Could not load {filename}: {e}")
         sys.exit(1)
 
-state = {"toggle": False, "quit": False}
+QUIT_KEYS = ("\x03", "\x04", "q", "Q")  # Ctrl+C, Ctrl+D, q, Q
+
+
+class KeyReader:
+    """Reads single keypresses without Enter and always restores the terminal."""
+
+    def __enter__(self):
+        if os.name != "nt":
+            self.fd = sys.stdin.fileno()
+            self.old_attrs = termios.tcgetattr(self.fd)
+            tty.setcbreak(self.fd)  # no echo, no line buffering; Ctrl+C still works
+        return self
+
+    def __exit__(self, *exc):
+        if os.name != "nt":
+            termios.tcsetattr(self.fd, termios.TCSADRAIN, self.old_attrs)
+        return False
+
+    def read(self, timeout):
+        """Wait up to `timeout` seconds. Return what was typed, or None."""
+        timeout = max(0.0, timeout)
+        if os.name == "nt":
+            end = time.monotonic() + timeout
+            while True:
+                if msvcrt.kbhit():
+                    chars = []
+                    while msvcrt.kbhit():
+                        chars.append(msvcrt.getwch())
+                    return "".join(chars)
+                if time.monotonic() >= end:
+                    return None
+                time.sleep(0.02)
+        ready, _, _ = select.select([self.fd], [], [], timeout)
+        if ready:
+            # Read everything waiting, so an arrow key (several bytes) counts as one press.
+            return os.read(self.fd, 64).decode(errors="ignore")
+        return None
+
+    def flush(self):
+        """Throw away anything typed so far."""
+        if os.name == "nt":
+            while msvcrt.kbhit():
+                msvcrt.getwch()
+        else:
+            termios.tcflush(self.fd, termios.TCIFLUSH)
+
 
 def format_time(seconds):
     m = seconds // 60
@@ -62,18 +112,11 @@ def get_break_roast(R, minutes):
     idx = min(minutes - 1, len(lst) - 1)
     return lst[idx]
 
-def keypress_listener():
-    while not state["quit"]:
-        try:
-            key = readchar.readkey()
-            if key in (readchar.key.CTRL_C, readchar.key.CTRL_D, 'q', 'Q'):
-                state["quit"] = True
-            else:
-                state["toggle"] = True
-        except Exception:
-            break
-
 def main():
+    if not sys.stdin.isatty():
+        print("ERROR: Run this in an interactive terminal.")
+        sys.exit(1)
+
     divider()
     print("            PRODUCTIVITY ENFORCER")
     divider()
@@ -101,58 +144,66 @@ def main():
         except ValueError:
             print("  Enter a valid number of minutes, you donkey.")
 
-    listener = threading.Thread(target=keypress_listener, daemon=True)
-    listener.start()
+    with KeyReader() as keys:
+        print(f"\n  Session: {format_time(total_seconds)}")
+        print(f"  Press any key to toggle break/work. Starting in 3 seconds...\n")
+        time.sleep(3)
+        keys.flush()  # keys pressed during the countdown don't start a break
 
-    print(f"\n  Session: {format_time(total_seconds)}")
-    print(f"  Press any key to toggle break/work. Starting in 3 seconds...\n")
-    time.sleep(3)
+        remaining = total_seconds
+        total_break_seconds = 0
+        break_seconds = 0
+        break_roasted_minutes = 0
+        mode = "work"
+        quit_requested = False
 
-    remaining = total_seconds
-    total_break_seconds = 0
-    break_seconds = 0
-    break_roasted_minutes = 0
-    mode = "work"
-    acc = 0
+        print(f"\r  WORK | {format_time(remaining)} remaining...  ", end="", flush=True)
+        # Ticks are scheduled against a monotonic clock, so printing never makes the timer drift.
+        next_tick = time.monotonic() + 1
 
-    print(f"\r  WORK | {format_time(remaining)} remaining...  ", end="", flush=True)
+        while remaining > 0:
+            try:
+                key = keys.read(next_tick - time.monotonic())
+            except KeyboardInterrupt:
+                key = "\x03"
 
-    while remaining > 0 and not state["quit"]:
-        time.sleep(0.1)
-        acc += 1
+            if key:
+                if any(k in key for k in QUIT_KEYS):
+                    quit_requested = True
+                    break
 
-        if state["toggle"]:
-            state["toggle"] = False
-            acc = 0
+                next_tick = time.monotonic() + 1
 
-            if mode == "work":
-                mode = "break"
-                break_seconds = 0
-                break_roasted_minutes = 0
-                print(f"\n\n{'=' * 62}")
-                print(f"  {random.choice(R['interrupt_roasts'])}")
-                print(f"  Break counter running. Press any key to get back to work.")
-                print(f"{'=' * 62}\n")
-                print(f"\r  BREAK | {format_time(break_seconds)} wasted...  ", end="", flush=True)
+                if mode == "work":
+                    mode = "break"
+                    break_seconds = 0
+                    break_roasted_minutes = 0
+                    print(f"\n\n{'=' * 62}")
+                    print(f"  {random.choice(R['interrupt_roasts'])}")
+                    print(f"  Break counter running. Press any key to get back to work.")
+                    print(f"{'=' * 62}\n")
+                    print(f"\r  BREAK | {format_time(break_seconds)} wasted...  ", end="", flush=True)
 
-            else:
-                mode = "work"
-                total_break_seconds += break_seconds
-                print(f"\n\n{'=' * 62}")
-                print(f"  {random.choice(R['resume_roasts'])}")
-                print(f"  That break cost you {format_time(break_seconds)}. Remember that.")
-                print(f"{'=' * 62}\n")
-                print(f"\r  WORK | {format_time(remaining)} remaining...  ", end="", flush=True)
+                else:
+                    mode = "work"
+                    total_break_seconds += break_seconds
+                    print(f"\n\n{'=' * 62}")
+                    print(f"  {random.choice(R['resume_roasts'])}")
+                    print(f"  That break cost you {format_time(break_seconds)}. Remember that.")
+                    print(f"{'=' * 62}\n")
+                    print(f"\r  WORK | {format_time(remaining)} remaining...  ", end="", flush=True)
+                continue
 
-        if acc >= 10:
-            acc = 0
+            if time.monotonic() < next_tick:
+                continue
+            next_tick += 1
 
             if mode == "work":
                 remaining -= 1
                 if remaining > 0:
                     print(f"\r  WORK | {format_time(remaining)} remaining...  ", end="", flush=True)
 
-            elif mode == "break":
+            else:
                 break_seconds += 1
                 print(f"\r  BREAK | {format_time(break_seconds)} wasted...  ", end="", flush=True)
 
@@ -162,7 +213,8 @@ def main():
                     print(f"\n\n  {roaster_name.upper()}: {get_break_roast(R, break_roasted_minutes)}\n")
                     print(f"\r  BREAK | {format_time(break_seconds)} wasted...  ", end="", flush=True)
 
-    state["quit"] = True
+        if quit_requested and mode == "break":
+            total_break_seconds += break_seconds
 
     if remaining <= 0:
         print(f"\n\n{'=' * 62}")
@@ -174,6 +226,8 @@ def main():
     else:
         print(f"\n\n{'=' * 62}")
         print(f"  Running away? {format_time(remaining)} still on the clock.")
+        if total_break_seconds > 0:
+            print(f"  Total break time: {format_time(total_break_seconds)}. Pathetic.")
         print(f"  {R['quit_line']}")
         print(f"{'=' * 62}\n")
 
