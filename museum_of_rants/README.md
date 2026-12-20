@@ -1,57 +1,31 @@
-# Museum of Human Suffering
-### Artifact Intake Terminal v1.0
+# museum of rants
+Something bothering you? Type it in and the Museum of Human Suffering turns it into an exhibit, treated with the utmost academic respect.
 
-A terminal program that transforms emotional vents and rants into museum exhibit entries, catalogued with curatorial gravitas.
-
-## Structure
-
-```
-museum/
-├── main.py       # Entry point and main loop
-├── logic.py      # Emotion detection and artifact generation
-├── display.py    # Terminal rendering and gallery browser
-├── archive.py    # JSON persistence (save/load)
-└── data.py       # All keyword pools and string lists
-```
-
-## Usage
+## how to run?
 
 ```bash
-python main.py
+python3 main.py
 ```
 
-- Type your grievance at the prompt
-- The system detects your emotional state and generates a museum exhibit
-- Save artifacts to browse later via the `gallery` command
-- Type `exit`, `quit`, or `q` to leave
+## HowTo
 
-## Commands
+1. Type your grievance and press enter
+2. The museum figures out how you feel (anger, tired, sad, frustrated or anxious)
+3. It makes an exhibit out of it: name, wing, description, significance and a curator note
+4. It asks `Save artifact? (y/n)`, type `y` to keep it
+5. Type `gallery` to walk through the saved ones
+6. `exit`, `quit` or `q` closes the archive
 
-| Input     | Action                        |
-|-----------|-------------------------------|
-| (any text)| Generate artifact from input  |
-| `gallery` | Browse saved artifacts        |
-| `q`       | Quit                          |
+Example ↓
 
-## Anomalies
+› my printer jammed again five minutes before the deadline
 
-Rare random events that distort the exhibit display:
+and your printer becomes a priceless artifact in some wing of the museum.
 
-| Anomaly     | Effect                              |
-|-------------|-------------------------------------|
-| GLITCH      | Vowels replaced with `#`            |
-| REDACTED    | Random words replaced with `███`    |
-| ECHO        | Description repeats itself          |
-| CORRUPTED   | Description rendered in reverse     |
-| FORBIDDEN   | Entire record expunged              |
-| UNSTABLE    | Flagged, no further effect          |
-| FRAGMENTED  | Flagged, no further effect          |
+## hint
+Saved exhibits go into `artifacts.json` in the folder you start it from, so start it from the same folder every time or your gallery looks empty.
 
-## Data
+Pro tip: every now and then an exhibit comes out wrong on purpose: glitched, redacted, backwards, repeating, and very rarely CLASSIFIED. Thats not a bug, the museum just has bad days too.
 
-All pools are in `data.py` and can be expanded freely:
-- `EMOTION_KEYWORDS` — detection triggers per emotion
-- `EMOTION_POOLS` — description phrases per emotion
-- `ARTIFACT_NOUNS` — title nouns per emotion
-- `DRAMATIC_ADJECTIVES` — title prefixes
-- `SUBTITLES`, `WING_NAMES`, `CURATOR_NOTES`, `FOOTNOTES`, `SIGNIFICANCE_PHRASES` — exhibit metadata
+## known problems
+- if `artifacts.json` gets broken the program crashes when you save or open the gallery
